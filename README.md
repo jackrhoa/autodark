@@ -11,7 +11,8 @@ flicker near a single cutoff.
 
 ## Requirements
 
-- macOS on a Mac with a built-in ambient light sensor: MacBooks and iMacs.
+- macOS 14 or later on a Mac with a built-in ambient light sensor: MacBooks
+  and iMacs.
   Mac minis, Mac Studios and Mac Pros have no sensor; autodark exits with
   `no ambient light sensor found`. An external display's sensor isn't used.
 - Apple silicon (`aarch64-darwin`). Tested on an M3 Pro MacBook Pro. Intel
@@ -30,7 +31,27 @@ switch triggers a macOS Automation prompt asking to let autodark control
 System Events. The app is only ad-hoc signed, so macOS may ask again after
 an update that changes the binary.
 
-## Installation
+## Download
+
+Download `autodark.zip` from the
+[latest release](https://github.com/jackrhoa/autodark/releases/latest), unzip
+it, and move `autodark.app` to `/Applications`.
+
+The app isn't notarized, so macOS blocks it on first open. Either clear the
+quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/autodark.app
+```
+
+or try to open it once, then click **Open Anyway** in
+**System Settings > Privacy & Security**.
+
+Without Nix, change settings with `defaults write com.jackrhoa.autodark`
+using the keys `DarkBelow`, `LightAbove`, `Interval`, `Confirm` and
+`LogFile`, then quit and reopen autodark.
+
+## Installation with Nix
 
 Add the flake as an input and import the nix-darwin module:
 
