@@ -1,20 +1,27 @@
-{ lib, stdenv }:
+{ lib, stdenv, replaceVars }:
 
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "autodark";
-  version = "0.2.0";
+  version = "0.3.0";
   src = ./autodark.m;
   dontUnpack = true;
 
+  infoPlist = replaceVars ./Info.plist { inherit (finalAttrs) version; };
+
   buildPhase = ''
     runHook preBuild
-    $CC -O2 -Wall -fobjc-arc -o autodark $src -framework Cocoa -framework IOKit
+    mkdir -p autodark.app/Contents/MacOS
+    install -m644 $infoPlist autodark.app/Contents/Info.plist
+    $CC -O2 -Wall -fobjc-arc -o autodark.app/Contents/MacOS/autodark $src \
+      -framework Cocoa -framework IOKit -framework ServiceManagement
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 autodark $out/bin/autodark
+    mkdir -p $out/Applications $out/bin
+    cp -R autodark.app $out/Applications/
+    ln -s ../Applications/autodark.app/Contents/MacOS/autodark $out/bin/autodark
     runHook postInstall
   '';
 
@@ -23,4 +30,4 @@ stdenv.mkDerivation {
     mainProgram = "autodark";
     platforms = lib.platforms.darwin;
   };
-}
+})

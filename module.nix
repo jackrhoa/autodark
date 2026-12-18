@@ -2,7 +2,8 @@
 
 let
   cfg = config.services.autodark;
-  program = lib.getExe cfg.package;
+  user = config.system.primaryUser;
+  appPath = "/Applications/Nix Apps/autodark.app";
 in
 {
   options.services.autodark = {
@@ -12,7 +13,7 @@ in
       type = lib.types.package;
       default = pkgs.callPackage ./package.nix { };
       defaultText = lib.literalMD "the `autodark` package from this flake";
-      description = "The autodark package to run.";
+      description = "The autodark package to install.";
     };
 
     darkBelow = lib.mkOption {
@@ -42,7 +43,7 @@ in
     logFile = lib.mkOption {
       type = lib.types.str;
       default = "/tmp/autodark.log";
-      description = "File that receives the agent's stdout and stderr.";
+      description = "File that receives autodark's output when it isn't run from a terminal.";
     };
   };
 
@@ -60,20 +61,24 @@ in
 
     environment.systemPackages = [ cfg.package ];
 
-    launchd.user.agents.autodark.serviceConfig = {
-      ProgramArguments = [
-        program
-        "-d" (toString cfg.darkBelow)
-        "-l" (toString cfg.lightAbove)
-        "-i" (toString cfg.interval)
-        "-c" (toString cfg.confirm)
-      ];
-      RunAtLoad = true;
-      KeepAlive.SuccessfulExit = false;
-      LimitLoadToSessionType = "Aqua";
-      ProcessType = "Interactive";
-      StandardOutPath = cfg.logFile;
-      StandardErrorPath = cfg.logFile;
+    system.defaults.CustomUserPreferences."com.jackrhoa.autodark" = {
+      DarkBelow = cfg.darkBelow;
+      LightAbove = cfg.lightAbove;
+      Interval = cfg.interval;
+      Confirm = cfg.confirm;
+      LogFile = cfg.logFile;
     };
+
+    system.activationScripts.postActivation.text = lib.mkAfter ''
+      if /usr/bin/pgrep -qxu ${user} autodark; then
+        echo "restarting autodark..." >&2
+        /usr/bin/pkill -xu ${user} autodark
+        for _ in $(/usr/bin/seq 50); do
+          /usr/bin/pgrep -qxu ${user} autodark || break
+          /bin/sleep 0.1
+        done
+        /bin/launchctl asuser "$(/usr/bin/id -u ${user})" /usr/bin/sudo -u ${user} /usr/bin/open ${lib.escapeShellArg appPath}
+      fi
+    '';
   };
 }

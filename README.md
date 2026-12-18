@@ -27,8 +27,8 @@ nonsense values.
 
 The theme is switched with `osascript` through System Events. The first
 switch triggers a macOS Automation prompt asking to let autodark control
-System Events. Because Nix store paths change on every rebuild, macOS may
-ask again after an update.
+System Events. The app is only ad-hoc signed, so macOS may ask again after
+an update that changes the binary.
 
 ## Installation
 
@@ -62,7 +62,15 @@ Add the flake as an input and import the nix-darwin module:
 }
 ```
 
-This installs `autodark` and runs it as a launchd user agent at login.
+This installs `autodark.app` into `/Applications/Nix Apps` and `autodark`
+into your `PATH`, and writes the settings below to the
+`com.jackrhoa.autodark` defaults domain.
+
+After the first `darwin-rebuild switch`, open autodark once from Spotlight or
+`/Applications/Nix Apps`. On its first launch it adds itself to
+**System Settings > General > Login Items & Extensions > Open at Login**, so
+it starts at every login from then on. Later rebuilds restart it if it's
+running, so new versions and settings take effect right away.
 
 The flake also provides `packages.<system>.autodark` and
 `overlays.default`, which adds `pkgs.autodark`.
@@ -71,13 +79,13 @@ The flake also provides `packages.<system>.autodark` and
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `services.autodark.enable` | bool | `false` | Run autodark as a launchd user agent. |
-| `services.autodark.package` | package | this flake's `autodark` | Package to run. |
+| `services.autodark.enable` | bool | `false` | Install autodark and manage its settings. |
+| `services.autodark.package` | package | this flake's `autodark` | Package to install. |
 | `services.autodark.darkBelow` | number | `15` | Switch to dark mode below this many lux. |
 | `services.autodark.lightAbove` | number | `40` | Switch to light mode above this many lux. Must be greater than `darkBelow`. |
 | `services.autodark.interval` | number | `0.5` | Seconds between sensor readings. |
 | `services.autodark.confirm` | positive int | `2` | Consecutive readings past a threshold before switching. |
-| `services.autodark.logFile` | string | `/tmp/autodark.log` | Where the agent's output goes. |
+| `services.autodark.logFile` | string | `/tmp/autodark.log` | Where output goes when autodark isn't run from a terminal. |
 
 To pick thresholds, run `autodark -n` and watch the lux values in your usual
 lighting.
@@ -90,7 +98,10 @@ autodark shows an icon in the menu bar:
 - **Automatic Dark Mode**: checked while autodark is switching the theme.
   Uncheck it to pause and set the theme yourself. The icon changes to a
   pause symbol while paused.
-- **Quit autodark**: stops the agent until the next login.
+- **Start at Login**: whether autodark opens at login. It uses
+  `SMAppService`, the same mechanism as the Login Items list in System
+  Settings, and is turned on the first time autodark runs.
+- **Quit autodark**: quits until you open it again or log in.
 
 The paused state is kept across restarts and logins. It is stored in the
 `com.jackrhoa.autodark` defaults domain, so it can also be set from a
@@ -101,14 +112,18 @@ defaults write com.jackrhoa.autodark Paused -bool true
 defaults write com.jackrhoa.autodark Paused -bool false
 ```
 
+Threshold settings are read at launch. If you change them with `defaults`
+instead of through Nix, quit and reopen autodark.
+
 ## Command line
 
 ```
 autodark [-d dark_below_lux] [-l light_above_lux] [-i interval_sec] [-c confirm_samples] [-n]
 ```
 
-`-n` is a dry run: it prints every reading and the decision it would make,
-without changing the theme.
+Flags override the settings in the defaults domain. `-n` is a dry run: it
+prints every reading and the decision it would make, without changing the
+theme. Start at Login is only offered when running as `autodark.app`.
 
 To try it without installing:
 
